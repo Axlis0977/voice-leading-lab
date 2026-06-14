@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voice-Leading Simulator — i iv V i in A minor</title>
+<meta name="description" content="Interactive guitar fretboard tool for studying voice leading through the i–iv–V–i progression in A minor. Toggle guide-tone lines, view common tones, and practice with scales, arpeggios, and chromatic exercises.">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=instrument-serif@400&f[]=jetbrains-mono@400,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="brand">
+    <svg class="logo" width="32" height="32" viewBox="0 0 32 32" fill="none" aria-label="Voice-leading simulator logo">
+      <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M8 16 Q12 8, 16 16 T24 16" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <circle cx="8" cy="16" r="2" fill="currentColor"/>
+      <circle cx="24" cy="16" r="2" fill="currentColor"/>
+    </svg>
+    <div class="brand-text">
+      <div class="brand-title">Voice-Leading Lab</div>
+      <div class="brand-sub">A minor · i — iv — V — i</div>
+    </div>
+  </div>
+  <button class="theme-toggle" data-theme-toggle aria-label="Toggle dark mode">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  </button>
+</header>
+
+<main>
+
+<!-- HERO / INTRO -->
+<section class="hero">
+  <p class="eyebrow">Interactive fretboard study</p>
+  <h1>Smooth voice leading through <em>i&nbsp;–&nbsp;iv&nbsp;–&nbsp;V&nbsp;–&nbsp;i</em></h1>
+  <p class="lead">Visualise how individual voices travel between <strong>Am</strong>, <strong>Dm</strong> and <strong>E7</strong>. Toggle guide-tone lines, isolate common tones, and drill the connections with the practice plan at the bottom.</p>
+  <div class="hero-chords">
+    <div class="chord-card" data-chord="Am"><div class="roman">i</div><div class="name">Am</div><div class="notes">A · C · E</div></div>
+    <div class="arrow">→</div>
+    <div class="chord-card" data-chord="Dm"><div class="roman">iv</div><div class="name">Dm</div><div class="notes">D · F · A</div></div>
+    <div class="arrow">→</div>
+    <div class="chord-card" data-chord="E7"><div class="roman">V<sup>7</sup></div><div class="name">E7</div><div class="notes">E · G♯ · B · D</div></div>
+    <div class="arrow">→</div>
+    <div class="chord-card" data-chord="Am"><div class="roman">i</div><div class="name">Am</div><div class="notes">A · C · E</div></div>
+  </div>
+</section>
+
+<!-- SIMULATOR -->
+<section class="simulator" id="simulator">
+  <div class="section-head">
+    <h2>Fretboard simulator</h2>
+    <p class="muted">Choose a chord, pick a voicing position, then layer guide-tone lines and common tones over the top.</p>
+  </div>
+
+  <div class="sim-grid">
+    <!-- LEFT CONTROLS -->
+    <aside class="controls">
+      <div class="control-group">
+        <div class="control-label">Chord</div>
+        <div class="seg" role="tablist" id="chord-seg">
+          <button class="seg-btn active" data-chord="Am" role="tab">Am <span class="seg-sub">i</span></button>
+          <button class="seg-btn" data-chord="Dm" role="tab">Dm <span class="seg-sub">iv</span></button>
+          <button class="seg-btn" data-chord="E7" role="tab">E7 <span class="seg-sub">V⁷</span></button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">Position</div>
+        <div class="seg vertical" id="pos-seg"></div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">Guide-tone lines <span class="hint">show smooth motion</span></div>
+        <div class="toggle-list" id="guide-toggles"></div>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">Overlays</div>
+        <label class="checkrow">
+          <input type="checkbox" id="show-commontones">
+          <span>Highlight common tones</span>
+        </label>
+        <label class="checkrow">
+          <input type="checkbox" id="show-labels" checked>
+          <span>Show note names</span>
+        </label>
+        <label class="checkrow">
+          <input type="checkbox" id="show-intervals">
+          <span>Show interval (R, 3, 5…)</span>
+        </label>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">Sequence player</div>
+        <button class="cta" id="play-seq">▶ Play i – iv – V – i</button>
+        <p class="hint">Steps through chords and the active guide-tone line.</p>
+      </div>
+    </aside>
+
+    <!-- RIGHT FRETBOARD -->
+    <div class="fretboard-panel">
+      <div class="fb-header">
+        <div>
+          <div class="fb-chord" id="fb-chord-name">Am</div>
+          <div class="fb-meta" id="fb-chord-meta">Tonic · open position · A C E</div>
+        </div>
+        <div class="legend">
+          <span class="lg-item"><span class="dot dot-root"></span>Root</span>
+          <span class="lg-item"><span class="dot dot-3"></span>3rd</span>
+          <span class="lg-item"><span class="dot dot-5"></span>5th</span>
+          <span class="lg-item"><span class="dot dot-7"></span>7th</span>
+          <span class="lg-item"><span class="dot dot-guide"></span>Guide tone</span>
+          <span class="lg-item"><span class="dot dot-common"></span>Common tone</span>
+        </div>
+      </div>
+      <div class="fretboard-wrap">
+        <svg id="fretboard" viewBox="0 0 900 260" role="img" aria-label="Guitar fretboard"></svg>
+      </div>
+      <div class="fb-footer">
+        <div class="voicing-readout" id="voicing-readout">String-by-string: …</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- COMMON TONES -->
+<section class="commontones" id="commontones">
+  <div class="section-head">
+    <h2>Common tones between chords</h2>
+    <p class="muted">When two chords share a note, that note can stay put — the cheapest, smoothest voice motion of all.</p>
+  </div>
+  <div class="ct-grid">
+    <article class="ct-card">
+      <header><span class="ct-pair">Am → Dm</span><span class="ct-note">A</span></header>
+      <p>The note <strong>A</strong> is the root of i and the 5th of iv. Park it in one voice and only two notes need to move (C→D, E→F). Both moves are stepwise — a textbook smooth connection.</p>
+      <div class="move-list">
+        <div class="move">A → A <span class="muted">(common)</span></div>
+        <div class="move">C → D <span class="muted">(whole step up)</span></div>
+        <div class="move">E → F <span class="muted">(half step up)</span></div>
+      </div>
+    </article>
+
+    <article class="ct-card">
+      <header><span class="ct-pair">Dm → E7</span><span class="ct-note">D</span></header>
+      <p>The note <strong>D</strong> is the root of iv and the ♭7 of V⁷. Keeping D anchored gives the dominant its bluesy bite while every other voice slides up a half step.</p>
+      <div class="move-list">
+        <div class="move">D → D <span class="muted">(common — becomes ♭7)</span></div>
+        <div class="move">F → E <span class="muted">(half step down)</span></div>
+        <div class="move">A → G♯ <span class="muted">(half step down)</span></div>
+      </div>
+    </article>
+
+    <article class="ct-card">
+      <header><span class="ct-pair">E7 → Am</span><span class="ct-note">E</span></header>
+      <p>The note <strong>E</strong> is the root of V and the 5th of i. The leading tone <strong>G♯</strong> pulls up to A, and the ♭7 <strong>D</strong> resolves down to C — the dominant→tonic cliché on display.</p>
+      <div class="move-list">
+        <div class="move">E → E <span class="muted">(common)</span></div>
+        <div class="move">G♯ → A <span class="muted">(leading-tone resolution)</span></div>
+        <div class="move">D → C <span class="muted">(♭7 → 3 of tonic)</span></div>
+        <div class="move">B → C <span class="muted">(half step up)</span></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- PRACTICE PLAN -->
+<section class="practice" id="practice">
+  <div class="section-head">
+    <h2>Practice plan</h2>
+    <p class="muted">A four-week routine that builds the connection muscle: hear the line first, then play it three different ways.</p>
+  </div>
+
+  <div class="practice-tabs">
+    <button class="ptab active" data-ptab="scales">Scales</button>
+    <button class="ptab" data-ptab="arps">Arpeggios</button>
+    <button class="ptab" data-ptab="chrom">Chromatics</button>
+    <button class="ptab" data-ptab="plan">4-week plan</button>
+  </div>
+
+  <div class="ptab-panel active" data-panel="scales">
+    <div class="ex-grid">
+      <article class="ex">
+        <h3>1 · A natural minor over Am and Dm</h3>
+        <p>Both i and iv live inside the A natural minor scale (A B C D E F G). Cycle the chord tones of each chord <em>from inside</em> the scale to feel diatonic motion.</p>
+        <ol>
+          <li>Play A natural minor in 5th position, ascending and descending, 4 BPM/note at 60 BPM.</li>
+          <li>Stop on each chord tone of Am (A, C, E) and hold it for one beat — say the interval aloud.</li>
+          <li>Repeat for Dm (D, F, A), then alternate one bar Am / one bar Dm without restarting the scale.</li>
+        </ol>
+        <div class="tip">Goal: never reset to the root between chords — let the line continue.</div>
+      </article>
+
+      <article class="ex">
+        <h3>2 · A harmonic minor for the V⁷</h3>
+        <p>Raise the 7th to G♯ to outline E7. A harmonic minor (A B C D E F G♯) is your bridge scale over the dominant.</p>
+        <ol>
+          <li>Play A natural minor for two bars (over Am, Dm), then switch to A harmonic minor for the bar of E7.</li>
+          <li>Land on G♯ on beat 1 of the E7 bar, then resolve up to A on the downbeat of the next bar.</li>
+          <li>Repeat in 5th, 7th, and 12th positions.</li>
+        </ol>
+        <div class="tip">Goal: hear the G♯ as <em>tension</em> and the A as <em>release</em>.</div>
+      </article>
+    </div>
+  </div>
+
+  <div class="ptab-panel" data-panel="arps">
+    <div class="ex-grid">
+      <article class="ex">
+        <h3>3 · Triad arpeggios with voice-leading targets</h3>
+        <p>Play each chord as a triad arpeggio, but choose the <em>top note</em> in advance to create a smooth melodic line.</p>
+        <ol>
+          <li><strong>Top-voice line C → D → D → C:</strong> Am (top C), Dm (top D), E7 (top D, as ♭7), Am (top C).</li>
+          <li><strong>Top-voice line E → F → E → E:</strong> Am (top E), Dm (top F), E7 (top E), Am (top E). Only one voice moves.</li>
+          <li>Play each arpeggio across three strings, then four. Stay in one position for the entire progression.</li>
+        </ol>
+        <div class="tip">Goal: the top note should sound like a melody, not the last note of an arpeggio.</div>
+      </article>
+
+      <article class="ex">
+        <h3>4 · E7 with the leading tone on top</h3>
+        <p>The G♯ is the most important note in this progression — it makes the V⁷ pull to i. Drill it as the highest voice.</p>
+        <ol>
+          <li>Play Am-Dm-E7-Am with these top notes: E, F, G♯, A.</li>
+          <li>That top line is a four-note melody: a half step up, a whole step up, a half step up. Sing it before you play it.</li>
+          <li>Now harmonise it: full arpeggio below each top note, in one position.</li>
+        </ol>
+        <div class="tip">Goal: every E7 should resolve <em>up</em> to Am via G♯ → A.</div>
+      </article>
+    </div>
+  </div>
+
+  <div class="ptab-panel" data-panel="chrom">
+    <div class="ex-grid">
+      <article class="ex">
+        <h3>5 · Chromatic approach to chord tones</h3>
+        <p>Approach every chord-tone landing from one fret below or above. This is how jazz players make voice leading sound inevitable.</p>
+        <ol>
+          <li>Over Am, target C on beat 1. Play B → C (approach from below) on the and-of-4 of the previous bar.</li>
+          <li>Over Dm, target F on beat 1. Play E → F.</li>
+          <li>Over E7, target G♯ on beat 1. Play G → G♯ (this is the classic chromatic resolution into the dominant).</li>
+          <li>Over Am again, target C with B → C.</li>
+        </ol>
+        <div class="tip">Goal: chord changes should feel <em>pulled into place</em> by the approach note.</div>
+      </article>
+
+      <article class="ex">
+        <h3>6 · Two-note chromatic enclosures</h3>
+        <p>Sandwich each target note between an upper and a lower neighbour — a full enclosure resolves with extra weight.</p>
+        <ol>
+          <li>Target A (root of Am): play B → G♯ → A (above, below, target).</li>
+          <li>Target F (3rd of Dm): play G → E → F.</li>
+          <li>Target G♯ (3rd of E7): play A → G → G♯.</li>
+          <li>Connect all three back-to-back. This becomes a 12-note line over the four-bar progression.</li>
+        </ol>
+        <div class="tip">Goal: the enclosure becomes invisible — you only hear the targets.</div>
+      </article>
+    </div>
+  </div>
+
+  <div class="ptab-panel" data-panel="plan">
+    <div class="plan-grid">
+      <article class="week">
+        <header><span class="wk">Week 1</span><span class="wk-focus">Hear the changes</span></header>
+        <ul>
+          <li>10 min · Play the progression with simple block chords, 60 BPM.</li>
+          <li>10 min · Sing each root: A → D → E → A.</li>
+          <li>10 min · Sing the C→B (3 of i → 3 of V) and F→E (3 of iv → R of V) lines.</li>
+        </ul>
+      </article>
+      <article class="week">
+        <header><span class="wk">Week 2</span><span class="wk-focus">Scales as connectors</span></header>
+        <ul>
+          <li>15 min · Exercises 1 and 2 in 5th and 7th positions.</li>
+          <li>10 min · Improvise one bar per chord using A natural / harmonic minor.</li>
+          <li>5 min · Record yourself, listen back, mark where you reset to the root.</li>
+        </ul>
+      </article>
+      <article class="week">
+        <header><span class="wk">Week 3</span><span class="wk-focus">Arpeggio melodies</span></header>
+        <ul>
+          <li>15 min · Exercises 3 and 4 in three positions.</li>
+          <li>10 min · Compose four 2-bar phrases — each must use one guide-tone line.</li>
+          <li>5 min · Play the progression while singing the top voice.</li>
+        </ul>
+      </article>
+      <article class="week">
+        <header><span class="wk">Week 4</span><span class="wk-focus">Chromatic finish</span></header>
+        <ul>
+          <li>15 min · Exercises 5 and 6.</li>
+          <li>10 min · Play one chorus per tempo: 60, 80, 100, 120 BPM.</li>
+          <li>5 min · Solo over the progression with no scale in mind — just guide tones and approaches.</li>
+        </ul>
+      </article>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Built for guitar practice · Tones based on the A minor key signature and harmonic minor for V⁷.</p>
+</footer>
+
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
