@@ -184,6 +184,29 @@ const GUIDE_LINES = [
   },
 ];
 
+// SCALES — pitch classes for A natural & A harmonic minor
+const SCALES = {
+  natural: {
+    name: 'A natural minor',
+    short: 'Nat min',
+    pcs: [9, 11, 0, 2, 4, 5, 7],          // A B C D E F G
+    intervals: { 9:'R', 11:'2', 0:'♭3', 2:'4', 4:'5', 5:'♭6', 7:'♭7' },
+    description: 'The home scale over Am and Dm.',
+  },
+  harmonic: {
+    name: 'A harmonic minor',
+    short: 'Harm min',
+    pcs: [9, 11, 0, 2, 4, 5, 8],          // A B C D E F G#
+    intervals: { 9:'R', 11:'2', 0:'♭3', 2:'4', 4:'5', 5:'♭6', 8:'7' },
+    description: 'Use over E7 — the raised 7th (G♯) gives the dominant its leading tone.',
+  },
+};
+
+// Auto scale pick per chord
+function autoScaleFor(chord) {
+  return chord === 'E7' ? 'harmonic' : 'natural';
+}
+
 // COMMON TONES (pitch class shared between two chords)
 const COMMON_TONES = {
   'Am-Dm': [9],         // A
@@ -208,7 +231,14 @@ const FB = {
   padB: 30,
 };
 
-function getFretRange(voicing) {
+function getFretRange(voicing, zoneOverride) {
+  if (zoneOverride && zoneOverride !== 'auto') {
+    const [a, b] = zoneOverride.split('-').map(Number);
+    // Render one fret before the zone start so fret-N notes sit BETWEEN fret lines,
+    // not on the leftmost edge. Exception: zone starting at 0 (open) is fine as-is.
+    const start = a === 0 ? 0 : a - 1;
+    return { start, end: b };
+  }
   const used = voicing.frets.filter(f => f !== null);
   const min = Math.min(...used);
   const max = Math.max(...used);
@@ -218,6 +248,35 @@ function getFretRange(voicing) {
     return { start, end: Math.min(start + 5, 24) };
   }
   return { start: Math.max(0, min - 1), end: Math.min(max + 1, 24) };
+}
+
+// Pick the best voicing index for a given chord and locked zone.
+// Returns the voicing whose notes fit entirely (or mostly) inside the zone.
+function pickVoicingForZone(chordKey, zone) {
+  if (!zone || zone === 'auto') return null;
+  const [zStart, zEnd] = zone.split('-').map(Number);
+  const voicings = VOICINGS[chordKey];
+  let bestIdx = 0, bestScore = -Infinity;
+  voicings.forEach((v, i) => {
+    const used = v.frets.filter(f => f !== null && f > 0);
+    if (used.length === 0) {
+      // Open chord — counts only if zone includes 0
+      const score = (zStart === 0) ? 10 : -50;
+      if (score > bestScore) { bestScore = score; bestIdx = i; }
+      return;
+    }
+    const min = Math.min(...used);
+    const max = Math.max(...used);
+    // Score = -distance-out-of-zone
+    let score = 0;
+    if (min < zStart) score -= (zStart - min) * 4;
+    if (max > zEnd)   score -= (max - zEnd) * 4;
+    // Prefer voicings whose center is inside the zone
+    const center = (min + max) / 2;
+    if (center >= zStart && center <= zEnd) score += 5;
+    if (score > bestScore) { bestScore = score; bestIdx = i; }
+  });
+  return bestIdx;
 }
 
 function colorForRole(role) {
@@ -238,11 +297,27 @@ function renderFretboard(chordKey, voicingIdx, options) {
     activeGuides: [], // array of guide line ids
     commonTones: false,
     highlightNote: null, // { pc, glowColor } – used by sequence player
+    scale: 'none',     // 'none' | 'auto' | 'natural' | 'harmonic'
+    zone: 'auto',
   }, options || {});
 
   const chord = CHORDS[chordKey];
   const voicing = VOICINGS[chordKey][voicingIdx];
-  const range = getFretRange(voicing);
+  const range = getFretRange(voicing, opts.zone);
+
+  // Resolve scale key
+  let scaleKey = opts.scale;
+  if (scaleKey === 'auto') scaleKey = autoScaleFor(chordKey);
+  const scale = (scaleKey === 'natural' || scaleKey === 'harmonic') ? SCALES[scaleKey] : null;
+  const scalePcs = scale ? new Set(scale.pcs) : null;
+
+  // Voicing pitch classes — used to avoid drawing scale dots underneath chord dots
+  const chordDotKeys = new Set();
+  voicing.frets.forEach((fret, sIdx) => {
+    if (fret === null) return;
+    if (fret < range.start || fret > range.end) return;
+    chordDotKeys.add(`${sIdx}:${fret}`);
+  });
 
   const W = FB.width, H = FB.height;
   const innerW = W - FB.padL - FB.padR;
@@ -269,6 +344,28 @@ function renderFretboard(chordKey, voicingIdx, options) {
   </defs>`;
 
   svg += `<rect x="${FB.padL}" y="${FB.padT}" width="${innerW}" height="${innerH}" fill="url(#board)" rx="4"/>`;
+
+  // Scale background dots — render BEFORE chord dots so they sit underneath visually
+  if (scalePcs) {
+    for (let sIdx = 0; sIdx < 6; sIdx++) {
+      const y = FB.padT + (5 - sIdx) * strSpacing;
+      for (let f = range.start; f <= range.end; f++) {
+        const pc = noteAt(sIdx, f);
+        if (!scalePcs.has(pc)) continue;
+        if (chordDotKeys.has(`${sIdx}:${f}`)) continue; // chord covers it
+        const x = (f === 0)
+          ? FB.padL - 22
+          : FB.padL + (f - range.start - 0.5) * fretW;
+        const intervalLabel = scale.intervals[pc] || '';
+        const isRoot = pc === 9; // A — scale root
+        svg += `<circle cx="${x}" cy="${y}" r="9" fill="var(--c-scale)" opacity="${isRoot ? 0.85 : 0.55}" stroke="rgba(255,255,255,.4)" stroke-width="1"/>`;
+        if (opts.showLabels || opts.showIntervals) {
+          const txt = opts.showIntervals ? intervalLabel : displayNoteName(pc);
+          svg += `<text x="${x}" y="${y + 3}" text-anchor="middle" fill="rgba(255,255,255,.85)" font-family="JetBrains Mono, monospace" font-size="8">${txt}</text>`;
+        }
+      }
+    }
+  }
 
   // Inlay dots (3, 5, 7, 9, 12, 15, 17, 19, 21)
   const inlayFrets = [3, 5, 7, 9, 15, 17, 19, 21];
@@ -400,15 +497,26 @@ const state = {
   showCommonTones: false,
   showLabels: true,
   showIntervals: false,
+  scale: 'none',
+  zone: 'auto',
+  audioOn: false,
 };
 
-function rerender() {
-  renderFretboard(state.chord, state.positionIdx, {
+function rerender(extra) {
+  // If zone is locked, re-pick the voicing for the new chord
+  if (state.zone !== 'auto') {
+    const pick = pickVoicingForZone(state.chord, state.zone);
+    if (pick !== null) state.positionIdx = pick;
+    rebuildPositionSelector();
+  }
+  renderFretboard(state.chord, state.positionIdx, Object.assign({
     showLabels: state.showLabels,
     showIntervals: state.showIntervals,
     activeGuides: Array.from(state.activeGuides),
     commonTones: state.showCommonTones,
-  });
+    scale: state.scale,
+    zone: state.zone,
+  }, extra || {}));
   updateMeta();
   updateVoicingReadout();
 }
@@ -489,6 +597,26 @@ document.querySelectorAll('#chord-seg .seg-btn').forEach(btn => {
   });
 })();
 
+// Scale segmented control
+document.querySelectorAll('#scale-seg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#scale-seg .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.scale = btn.dataset.scale;
+    rerender();
+  });
+});
+
+// Zone segmented control
+document.querySelectorAll('#zone-seg .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#zone-seg .seg-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.zone = btn.dataset.zone;
+    rerender();
+  });
+});
+
 document.getElementById('show-commontones').addEventListener('change', e => {
   state.showCommonTones = e.target.checked; rerender();
 });
@@ -532,13 +660,21 @@ document.getElementById('play-seq').addEventListener('click', async (e) => {
     if (myToken !== playToken) return;
     const ch = seq[i];
     state.chord = ch;
-    state.positionIdx = Math.min(state.positionIdx, VOICINGS[ch].length - 1);
+    if (state.zone !== 'auto') {
+      const pick = pickVoicingForZone(ch, state.zone);
+      if (pick !== null) state.positionIdx = pick;
+    } else {
+      state.positionIdx = Math.min(state.positionIdx, VOICINGS[ch].length - 1);
+    }
 
     // sync chord segmented control
     document.querySelectorAll('#chord-seg .seg-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.chord === ch);
     });
     rebuildPositionSelector();
+
+    // Play chord audio if enabled
+    if (state.audioOn) playChord(ch);
 
     // Determine highlight: the active guide tone(s) for this chord, if any
     let highlight = null;
@@ -555,12 +691,14 @@ document.getElementById('play-seq').addEventListener('click', async (e) => {
       showIntervals: state.showIntervals,
       activeGuides: Array.from(state.activeGuides),
       commonTones: state.showCommonTones,
+      scale: state.scale,
+      zone: state.zone,
       highlightNote: highlight,
     });
     updateMeta();
     updateVoicingReadout();
 
-    await new Promise(r => setTimeout(r, 1300));
+    await new Promise(r => setTimeout(r, 1500));
   }
 
   if (myToken === playToken) {
@@ -570,6 +708,283 @@ document.getElementById('play-seq').addEventListener('click', async (e) => {
   }
 });
 
+// =========================================================
+// AUDIO ENGINE — Web Audio synth for chords + scale notes
+// =========================================================
+
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+// Convert pitch class + octave to frequency (A4 = 440 Hz)
+// MIDI: C4 = 60, A4 = 69
+function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+// Play a single tone with a plucked-string-ish envelope
+function playTone(midi, when, duration = 1.2, gain = 0.18) {
+  const ctx = getAudio();
+  if (!ctx) return;
+  const t0 = when || ctx.currentTime;
+  const freq = midiToFreq(midi);
+
+  // Two oscillators: fundamental triangle + slight detuned sine for warmth
+  const osc1 = ctx.createOscillator();
+  osc1.type = 'triangle';
+  osc1.frequency.value = freq;
+  const osc2 = ctx.createOscillator();
+  osc2.type = 'sine';
+  osc2.frequency.value = freq * 2.005;
+
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
+  g.gain.exponentialRampToValueAtTime(gain * 0.5, t0 + 0.15);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+  const g2 = ctx.createGain();
+  g2.gain.value = 0.35;
+
+  osc1.connect(g);
+  osc2.connect(g2).connect(g);
+  g.connect(ctx.destination);
+
+  osc1.start(t0); osc2.start(t0);
+  osc1.stop(t0 + duration + 0.05);
+  osc2.stop(t0 + duration + 0.05);
+}
+
+// Convert voicing (string/fret pairs) to MIDI notes for playback
+const STRING_BASE_MIDI = [40, 45, 50, 55, 59, 64]; // E2 A2 D3 G3 B3 E4
+function voicingToMidi(voicing) {
+  const notes = [];
+  voicing.frets.forEach((fret, sIdx) => {
+    if (fret === null) return;
+    notes.push(STRING_BASE_MIDI[sIdx] + fret);
+  });
+  return notes;
+}
+
+// Play the current chord as a slight strum (notes staggered ~25 ms each, low to high)
+function playChord(chordKey, voicingIdx) {
+  const ctx = getAudio();
+  if (!ctx) return;
+  const vIdx = voicingIdx !== undefined ? voicingIdx : state.positionIdx;
+  const voicing = VOICINGS[chordKey][vIdx];
+  const notes = voicingToMidi(voicing); // already low-to-high since string idx 0 = low E
+  const start = ctx.currentTime;
+  notes.forEach((n, i) => {
+    playTone(n, start + i * 0.028, 1.4, 0.17);
+  });
+}
+
+// Play a scale ascending+descending
+function playScaleAscDesc(scaleKey, rootMidi = 57) { // 57 = A3
+  const ctx = getAudio();
+  if (!ctx) return;
+  const scale = SCALES[scaleKey];
+  if (!scale) return;
+
+  // Build ascending notes (R, 2, b3, 4, 5, b6, b/7, R-up) and descending back
+  const intervals = []; // semitones from root
+  scale.pcs.forEach(pc => {
+    let d = (pc - 9 + 12) % 12; // distance from A
+    intervals.push(d);
+  });
+  intervals.sort((a, b) => a - b);
+  intervals.push(12); // octave
+  const asc = intervals.map(d => rootMidi + d);
+  const desc = asc.slice(0, -1).reverse();
+  const full = asc.concat(desc);
+
+  const stepDur = 0.28;
+  const start = ctx.currentTime;
+  full.forEach((n, i) => {
+    playTone(n, start + i * stepDur, stepDur * 1.6, 0.16);
+  });
+}
+
+// Audio toggle
+document.getElementById('audio-on').addEventListener('change', e => {
+  state.audioOn = e.target.checked;
+  if (state.audioOn) getAudio(); // initialise on user gesture
+});
+
+// Chord / scale play buttons
+document.getElementById('play-chord').addEventListener('click', () => {
+  // Force audio on if user explicitly hits play
+  if (!state.audioOn) {
+    state.audioOn = true;
+    document.getElementById('audio-on').checked = true;
+  }
+  playChord(state.chord);
+});
+document.getElementById('play-scale').addEventListener('click', () => {
+  if (!state.audioOn) {
+    state.audioOn = true;
+    document.getElementById('audio-on').checked = true;
+  }
+  let scaleKey = state.scale;
+  if (scaleKey === 'none' || scaleKey === 'auto') scaleKey = autoScaleFor(state.chord);
+  playScaleAscDesc(scaleKey);
+});
+
+// =========================================================
+// EAR-TRAINING DRILL
+// For each chord, the "best landing tones" are roots, 3rds, and — for V7 — the leading tone.
+// Distractors are scale tones that are NOT the strongest landing.
+// =========================================================
+
+// Returns { correctPcs: [...], allChoices: [{ pc, role, isCorrect }] }
+function buildDrillChoices(chordKey) {
+  const chord = CHORDS[chordKey];
+  // Strongest landings per chord (musical reasoning):
+  //  Am: A (R) or C (♭3) — R is strongest
+  //  Dm: D (R) or F (♭3) — R is strongest
+  //  E7: E (R) or G♯ (3, leading tone) — either works to define dominant
+  const strongest = {
+    Am: [9, 0],     // A, C
+    Dm: [2, 5],     // D, F
+    E7: [4, 8],     // E, G#
+  }[chordKey];
+
+  // Build 4 choices: include 1–2 strongest + 2–3 weak/non-chord scale tones
+  const scaleKey = autoScaleFor(chordKey);
+  const scale = SCALES[scaleKey];
+  // Weak choices = scale tones that are NOT in chord tones
+  const chordPcs = Object.keys(chord.tones).map(Number);
+  const weak = scale.pcs.filter(pc => !chordPcs.includes(pc));
+
+  // Pick 1 strongest + 3 from weak (or remaining scale tones)
+  const correctPick = strongest[Math.floor(Math.random() * strongest.length)];
+  const distractors = shuffle(weak).slice(0, 3);
+  const choices = shuffle([correctPick, ...distractors]).map(pc => ({
+    pc,
+    role: chord.tones[pc] || scale.intervals[pc] || '?',
+    isCorrect: strongest.includes(pc),
+  }));
+  return { strongest, choices, scaleKey };
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const drill = {
+  running: false,
+  current: null, // { chord, choices, strongest }
+  stats: { correct: 0, total: 0, streak: 0 },
+};
+
+function renderDrillStats() {
+  document.getElementById('drill-correct').textContent = drill.stats.correct;
+  document.getElementById('drill-total').textContent   = drill.stats.total;
+  document.getElementById('drill-streak').textContent  = drill.stats.streak;
+}
+
+function nextDrillRound() {
+  const chords = ['Am', 'Dm', 'E7'];
+  const ch = chords[Math.floor(Math.random() * chords.length)];
+  const data = buildDrillChoices(ch);
+  drill.current = { chord: ch, ...data };
+
+  document.getElementById('drill-question').innerHTML =
+    `Chord playing: <span class="chord-call">${CHORDS[ch].name}</span> — which note sounds most like <em>home</em>?`;
+
+  const choicesEl = document.getElementById('drill-choices');
+  choicesEl.innerHTML = '';
+  data.choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.dataset.pc = c.pc;
+    btn.innerHTML = `<span class="note">${displayNoteName(c.pc)}</span><span class="role">${c.role}</span>`;
+    btn.addEventListener('click', () => handleDrillChoice(btn, c));
+    choicesEl.appendChild(btn);
+  });
+  document.getElementById('drill-feedback').textContent = '';
+  document.getElementById('drill-feedback').className = 'drill-feedback';
+
+  // Make sure audio is on and play the chord
+  if (!state.audioOn) {
+    state.audioOn = true;
+    document.getElementById('audio-on').checked = true;
+  }
+  setTimeout(() => playChord(ch, 0), 250); // use open voicing for clarity
+}
+
+function handleDrillChoice(btn, choice) {
+  if (!drill.current) return;
+  const all = document.querySelectorAll('#drill-choices .choice-btn');
+  all.forEach(b => b.disabled = true);
+
+  drill.stats.total++;
+  const fb = document.getElementById('drill-feedback');
+  if (choice.isCorrect) {
+    drill.stats.correct++;
+    drill.stats.streak++;
+    btn.classList.add('correct');
+    fb.textContent = `✓ ${displayNoteName(choice.pc)} (${choice.role}) is a home tone for ${drill.current.chord}.`;
+    fb.className = 'drill-feedback correct';
+  } else {
+    drill.stats.streak = 0;
+    btn.classList.add('wrong');
+    // Mark a correct one
+    all.forEach(b => {
+      const pc = parseInt(b.dataset.pc, 10);
+      if (drill.current.strongest.includes(pc)) b.classList.add('correct');
+    });
+    const goodNames = drill.current.strongest.map(pc => displayNoteName(pc)).join(' or ');
+    fb.textContent = `✕ ${displayNoteName(choice.pc)} (${choice.role}) isn’t the strongest landing. Try ${goodNames} next time.`;
+    fb.className = 'drill-feedback wrong';
+  }
+  renderDrillStats();
+
+  // Show on fretboard: switch to that chord and highlight the correct note
+  state.chord = drill.current.chord;
+  document.querySelectorAll('#chord-seg .seg-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.chord === state.chord);
+  });
+  if (state.zone !== 'auto') {
+    const pick = pickVoicingForZone(state.chord, state.zone);
+    if (pick !== null) state.positionIdx = pick;
+  } else state.positionIdx = 0;
+  rebuildPositionSelector();
+  const correctPc = drill.current.strongest[0];
+  rerender({ highlightNote: { pc: correctPc, color: 'var(--c-guide)' } });
+
+  // Auto-advance after 2.5s
+  setTimeout(() => { if (drill.running) nextDrillRound(); }, 2800);
+}
+
+document.getElementById('drill-start').addEventListener('click', () => {
+  if (drill.running) {
+    drill.running = false;
+    document.getElementById('drill-start').textContent = '▶ Start drill';
+    return;
+  }
+  drill.running = true;
+  drill.stats = { correct: 0, total: 0, streak: 0 };
+  renderDrillStats();
+  document.getElementById('drill-start').textContent = '■ Stop drill';
+  nextDrillRound();
+});
+
+document.getElementById('drill-replay').addEventListener('click', () => {
+  if (drill.current) playChord(drill.current.chord, 0);
+});
+
 // ---------- INIT ----------
 rebuildPositionSelector();
 rerender();
+renderDrillStats();

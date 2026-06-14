@@ -77,6 +77,28 @@
       </div>
 
       <div class="control-group">
+        <div class="control-label">Scale overlay <span class="hint">chord tones pop against the scale</span></div>
+        <div class="seg" id="scale-seg">
+          <button class="seg-btn active" data-scale="none">Off</button>
+          <button class="seg-btn" data-scale="auto">Auto</button>
+          <button class="seg-btn" data-scale="natural">Nat min</button>
+          <button class="seg-btn" data-scale="harmonic">Harm min</button>
+        </div>
+        <p class="hint">Auto picks natural minor for Am/Dm and harmonic minor for E7.</p>
+      </div>
+
+      <div class="control-group">
+        <div class="control-label">Position lock <span class="hint">stop jumping between chords</span></div>
+        <div class="seg" id="zone-seg">
+          <button class="seg-btn active" data-zone="auto">Auto</button>
+          <button class="seg-btn" data-zone="0-5">Open–5</button>
+          <button class="seg-btn" data-zone="5-9">5–9</button>
+          <button class="seg-btn" data-zone="7-12">7–12</button>
+          <button class="seg-btn" data-zone="12-16">12–16</button>
+        </div>
+      </div>
+
+      <div class="control-group">
         <div class="control-label">Overlays</div>
         <label class="checkrow">
           <input type="checkbox" id="show-commontones">
@@ -93,9 +115,17 @@
       </div>
 
       <div class="control-group">
-        <div class="control-label">Sequence player</div>
+        <div class="control-label">Audio &amp; sequence</div>
+        <label class="checkrow">
+          <input type="checkbox" id="audio-on">
+          <span>Sound on (Web Audio)</span>
+        </label>
+        <div class="btn-row">
+          <button class="cta" id="play-chord">▶ Chord</button>
+          <button class="cta secondary" id="play-scale">▶ Scale</button>
+        </div>
         <button class="cta" id="play-seq">▶ Play i – iv – V – i</button>
-        <p class="hint">Steps through chords and the active guide-tone line.</p>
+        <p class="hint">Steps through chords and active guide-tone line.</p>
       </div>
     </aside>
 
@@ -113,6 +143,7 @@
           <span class="lg-item"><span class="dot dot-7"></span>7th</span>
           <span class="lg-item"><span class="dot dot-guide"></span>Guide tone</span>
           <span class="lg-item"><span class="dot dot-common"></span>Common tone</span>
+          <span class="lg-item"><span class="dot dot-scale"></span>Scale tone</span>
         </div>
       </div>
       <div class="fretboard-wrap">
@@ -121,6 +152,31 @@
       <div class="fb-footer">
         <div class="voicing-readout" id="voicing-readout">String-by-string: …</div>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- EAR DRILL -->
+<section class="eardrill" id="eardrill">
+  <div class="section-head">
+    <h2>Ear-training drill</h2>
+    <p class="muted">The app plays a chord. Pick the strongest landing tone (the one that sounds <em>home</em>). The fretboard reveals where it lives, then moves to the next chord. Build the chord→tone reflex.</p>
+  </div>
+
+  <div class="drill-panel">
+    <div class="drill-controls">
+      <button class="cta" id="drill-start">▶ Start drill</button>
+      <button class="cta secondary" id="drill-replay">↻ Replay chord</button>
+      <div class="drill-status">
+        <span class="drill-stat"><span class="label">Streak</span><span id="drill-streak">0</span></span>
+        <span class="drill-stat"><span class="label">Correct</span><span id="drill-correct">0</span></span>
+        <span class="drill-stat"><span class="label">Total</span><span id="drill-total">0</span></span>
+      </div>
+    </div>
+    <div class="drill-prompt">
+      <div class="drill-question" id="drill-question">Press <strong>Start drill</strong> to hear a chord. Then tap the tone you think is the strongest landing.</div>
+      <div class="drill-choices" id="drill-choices"></div>
+      <div class="drill-feedback" id="drill-feedback"></div>
     </div>
   </div>
 </section>
