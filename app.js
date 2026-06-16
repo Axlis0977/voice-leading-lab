@@ -184,14 +184,16 @@ const GUIDE_LINES = [
   },
 ];
 
-// SCALES — pitch classes for A natural & A harmonic minor
+// SCALES — pitch classes (root = A unless noted). For Dorian, the user typically
+// plays D Dorian over Dm; we still center it on A here so the overlay aligns with
+// the i (Am) tonality and shows the characteristic raised-6th color.
 const SCALES = {
   natural: {
     name: 'A natural minor',
     short: 'Nat min',
     pcs: [9, 11, 0, 2, 4, 5, 7],          // A B C D E F G
     intervals: { 9:'R', 11:'2', 0:'♭3', 2:'4', 4:'5', 5:'♭6', 7:'♭7' },
-    description: 'The home scale over Am and Dm.',
+    description: 'The home scale over Am and Dm. Aeolian mode.',
   },
   harmonic: {
     name: 'A harmonic minor',
@@ -200,11 +202,42 @@ const SCALES = {
     intervals: { 9:'R', 11:'2', 0:'♭3', 2:'4', 4:'5', 5:'♭6', 8:'7' },
     description: 'Use over E7 — the raised 7th (G♯) gives the dominant its leading tone.',
   },
+  melodic: {
+    name: 'A melodic minor',
+    short: 'Mel min',
+    pcs: [9, 11, 0, 2, 4, 6, 8],          // A B C D E F# G#
+    intervals: { 9:'R', 11:'2', 0:'♭3', 2:'4', 4:'5', 6:'6', 8:'7' },
+    description: 'Jazz-minor color. Smooth voice-leading into E7 and back — both 6 and 7 are raised.',
+  },
+  dorian: {
+    name: 'D Dorian',
+    short: 'Dorian',
+    // D Dorian = D E F G A B C — same notes as C major, centered on D.
+    pcs: [2, 4, 5, 7, 9, 11, 0],
+    intervals: { 2:'R', 4:'2', 5:'♭3', 7:'4', 9:'5', 11:'6', 0:'♭7' },
+    description: 'Use over Dm. Raised 6th (B) gives a brighter, modal-jazz flavor than natural minor.',
+  },
+  pentatonic: {
+    name: 'A minor pentatonic',
+    short: 'Pent min',
+    pcs: [9, 0, 2, 4, 7],                 // A C D E G
+    intervals: { 9:'R', 0:'♭3', 2:'4', 4:'5', 7:'♭7' },
+    description: 'Safe-bet 5-note scale — every note is consonant over Am, Dm, and E7.',
+  },
+  blues: {
+    name: 'A blues',
+    short: 'Blues',
+    pcs: [9, 0, 2, 3, 4, 7],              // A C D D# E G (♭5 added)
+    intervals: { 9:'R', 0:'♭3', 2:'4', 3:'♭5', 4:'5', 7:'♭7' },
+    description: 'Pentatonic + ♭5 "blue note". Bend or pass through D♯ — don\'t park on it.',
+  },
 };
 
-// Auto scale pick per chord
+// Auto scale pick per chord — picks the best fit when scale = 'auto'.
 function autoScaleFor(chord) {
-  return chord === 'E7' ? 'harmonic' : 'natural';
+  if (chord === 'E7') return 'harmonic';   // need G♯ leading tone
+  if (chord === 'Dm') return 'dorian';     // raised 6 gives modal color over iv
+  return 'natural';                         // Am: home scale
 }
 
 // COMMON TONES (pitch class shared between two chords)
@@ -308,7 +341,7 @@ function renderFretboard(chordKey, voicingIdx, options) {
   // Resolve scale key
   let scaleKey = opts.scale;
   if (scaleKey === 'auto') scaleKey = autoScaleFor(chordKey);
-  const scale = (scaleKey === 'natural' || scaleKey === 'harmonic') ? SCALES[scaleKey] : null;
+  const scale = (scaleKey && scaleKey !== 'none' && SCALES[scaleKey]) ? SCALES[scaleKey] : null;
   const scalePcs = scale ? new Set(scale.pcs) : null;
 
   // Voicing pitch classes — used to avoid drawing scale dots underneath chord dots
@@ -573,6 +606,7 @@ document.querySelectorAll('#chord-seg .seg-btn').forEach(btn => {
     state.chord = btn.dataset.chord;
     state.positionIdx = 0;
     rebuildPositionSelector();
+    if (typeof updateScaleHint === 'function') updateScaleHint();
     rerender();
   });
 });
@@ -598,14 +632,29 @@ document.querySelectorAll('#chord-seg .seg-btn').forEach(btn => {
 })();
 
 // Scale segmented control
+function updateScaleHint() {
+  const hintEl = document.getElementById('scale-hint');
+  if (!hintEl) return;
+  const s = state.scale;
+  if (s === 'none') {
+    hintEl.textContent = 'Scale overlay is off. Pick a scale to see notes around the chord shape.';
+  } else if (s === 'auto') {
+    const picked = autoScaleFor(state.chord);
+    hintEl.textContent = `Auto → ${SCALES[picked].name}. ${SCALES[picked].description}`;
+  } else if (SCALES[s]) {
+    hintEl.textContent = `${SCALES[s].name}. ${SCALES[s].description}`;
+  }
+}
 document.querySelectorAll('#scale-seg .seg-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('#scale-seg .seg-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     state.scale = btn.dataset.scale;
+    updateScaleHint();
     rerender();
   });
 });
+updateScaleHint();
 
 // Zone segmented control
 document.querySelectorAll('#zone-seg .seg-btn').forEach(btn => {

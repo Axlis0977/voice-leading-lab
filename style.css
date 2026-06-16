@@ -201,6 +201,10 @@ main { max-width: 1280px; margin: 0 auto; padding: 0 var(--space-6) var(--space-
 
 .seg { display: flex; gap: var(--space-1); background: var(--color-surface-offset); padding: 4px; border-radius: var(--radius-md); }
 .seg.vertical { flex-direction: column; }
+.seg.seg-wrap { flex-wrap: wrap; }
+.seg.seg-wrap .seg-btn { flex: 0 1 auto; min-width: 72px; }
+.btn-link { color: var(--color-accent); text-decoration: none; font-weight: 600; border-bottom: 1px dashed var(--color-accent); }
+.btn-link:hover { background: var(--color-accent); color: var(--color-bg); padding: 2px 6px; border-radius: 4px; border-bottom: none; }
 .seg-btn {
   flex: 1; padding: var(--space-2) var(--space-3);
   border-radius: calc(var(--radius-md) - 2px);

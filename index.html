@@ -78,13 +78,17 @@
 
       <div class="control-group">
         <div class="control-label">Scale overlay <span class="hint">chord tones pop against the scale</span></div>
-        <div class="seg" id="scale-seg">
+        <div class="seg seg-wrap" id="scale-seg">
           <button class="seg-btn active" data-scale="none">Off</button>
           <button class="seg-btn" data-scale="auto">Auto</button>
           <button class="seg-btn" data-scale="natural">Nat min</button>
           <button class="seg-btn" data-scale="harmonic">Harm min</button>
+          <button class="seg-btn" data-scale="melodic">Mel min</button>
+          <button class="seg-btn" data-scale="dorian">Dorian</button>
+          <button class="seg-btn" data-scale="pentatonic">Pent min</button>
+          <button class="seg-btn" data-scale="blues">Blues</button>
         </div>
-        <p class="hint">Auto picks natural minor for Am/Dm and harmonic minor for E7.</p>
+        <p class="hint" id="scale-hint">Auto: natural min over Am, Dorian over Dm, harmonic min over E7.</p>
       </div>
 
       <div class="control-group">
@@ -226,6 +230,10 @@
   <div class="section-head">
     <h2>Practice plan</h2>
     <p class="muted">A four-week routine that builds the connection muscle: hear the line first, then play it three different ways.</p>
+    <p class="muted" style="margin-top:8px">
+      <a href="voice-leading-cheatsheet.pdf" download class="btn-link">↓ Download printable cheat sheet (PDF, 2 pages)</a>
+      — chord diagrams, all six scale boxes, guide-tone lines, and the 4-week plan.
+    </p>
   </div>
 
   <div class="practice-tabs">
